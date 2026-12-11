@@ -334,6 +334,29 @@
   }
 
   // ---- Summarize ----
+  // Sends JSON and ALWAYS returns parsed JSON, or throws an error a person can understand.
+  // The old code called res.json() first, which crashes with "Unexpected end of JSON input" whenever the
+  // server sends an empty or non-JSON body (for example a crashed or timed-out serverless function).
+  async function postJson(path, payload) {
+    const res = await fetch(BACKEND_URL + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const raw = await res.text();
+    let data = null;
+    try { data = raw ? JSON.parse(raw) : null; } catch (_) { /* body was not JSON */ }
+    if (!res.ok) {
+      const detail = data && data.detail ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) : null;
+      if (detail) throw new Error(detail);
+      const hint = (res.status === 502 || res.status === 504) ? " (the server timed out or crashed)" : "";
+      throw new Error(`Server returned HTTP ${res.status}${hint} with ` +
+        (raw ? "a non-JSON response: " + raw.slice(0, 120) : "an empty response"));
+    }
+    if (data === null) throw new Error(`Server returned HTTP ${res.status} but the body was not valid JSON`);
+    return data;
+  }
+
   async function callSummarize() {
     const btn = event.target;
     const text = document.getElementById("summarizeInput").value.trim();
@@ -341,13 +364,7 @@
 
     setLoading(btn, true);
     try {
-      const res = await fetch(BACKEND_URL + "/ai/summarize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Request failed");
+      const data = await postJson("/ai/summarize", { text });
       showResult("result-summarize", data.summary);
     } catch (e) {
       showResult("result-summarize", "Error: " + e.message, true);
@@ -363,13 +380,7 @@
 
     setLoading(btn, true);
     try {
-      const res = await fetch(BACKEND_URL + "/ai/extract-tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Request failed");
+      const data = await postJson("/ai/extract-tasks", { text });
       const tasks = data.tasks || [];
       showResult("result-extract", tasks.length ? tasks.map(t => "• " + t).join("\n") : "No tasks found.");
     } catch (e) {
@@ -402,13 +413,7 @@
 
     setLoading(btn, true);
     try {
-      const res = await fetch(BACKEND_URL + "/ai/plan-day", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tasks })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Request failed");
+      const data = await postJson("/ai/plan-day", { tasks });
       showResult("result-plan", data.plan);
     } catch (e) {
       showResult("result-plan", "Error: " + e.message, true);
