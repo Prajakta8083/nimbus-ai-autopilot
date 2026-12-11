@@ -24,38 +24,47 @@ def _generate(prompt: str) -> str:
     max_attempts = 3
 
     for attempt in range(max_attempts):
+        start = time.perf_counter()
+
         try:
+            print(
+                f"Gemini request started. "
+                f"Attempt {attempt + 1}/{max_attempts}"
+            )
+
             response = client.models.generate_content(
                 model=MODEL_NAME,
                 contents=prompt,
             )
+
+            elapsed = time.perf_counter() - start
+
+            print(f"Gemini response received in {elapsed:.2f} seconds")
 
             if response.text is None:
                 raise ValueError("Gemini returned an empty response.")
 
             return response.text.strip()
 
-            return response.text.strip()
-
         except Exception as e:
+            elapsed = time.perf_counter() - start
             error_code = getattr(e, "code", None)
 
-            # Check whether this is a temporary API failure
+            print(
+                f"Gemini request failed after {elapsed:.2f}s. "
+                f"Error: {type(e).__name__}, "
+                f"Code: {error_code}"
+            )
+
             retryable_codes = (429, 500, 502, 503, 504)
 
             if error_code not in retryable_codes:
                 raise
 
-            print(
-                f"Gemini request failed: {error_code}. "
-                f"Attempt {attempt + 1}/{max_attempts}"
-            )
-
             if attempt == max_attempts - 1:
                 raise
 
             wait_time = 2 ** (attempt + 1)
-
             print(f"Retrying in {wait_time} seconds...")
             time.sleep(wait_time)
 

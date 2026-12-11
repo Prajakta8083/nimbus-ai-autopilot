@@ -9,6 +9,7 @@ RULES = [
                     r"NOT_FOUND|503|Name or service not known|No such file or directory"),
     ("script",      r"NameError|AttributeError|TypeError|fixture '.*' not found|ElementHandle"),
     ("data",        r"KeyError|JSONDecodeError|invalid literal|UnicodeDecodeError|ValidationError"),
+    ("product",     r"AssertionError"),
 ]
 
 
